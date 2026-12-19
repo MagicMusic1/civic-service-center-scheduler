@@ -813,6 +813,35 @@ static int storage_validate_snapshot(const StorageSnapshot *s,
         }
     }
 
+    /* The day closes automatically at the end of any tick at/after 18:00
+     * once both kinds of work are empty. A snapshot is only saved after a
+     * command (or an interrupted time advance), so an open day at/after
+     * 18:00 with nothing left to do cannot be a valid program state. */
+    if (s->dayClosed == 0 && s->nowTick >= ENTRY_CLOSE_TICK) {
+        int unfinished = 0;
+
+        for (i = 0; i < s->requestCount; ++i) {
+            int state = s->requests[i].state;
+            if (state == REQ_STATE_SCHEDULED || state == REQ_STATE_WAITING ||
+                state == REQ_STATE_SERVING) {
+                unfinished = 1;
+                break;
+            }
+        }
+        if (!unfinished) {
+            for (i = 0; i < s->guideTaskCount; ++i) {
+                int state = s->guideTasks[i].state;
+                if (state == GUIDE_TASK_WAITING || state == GUIDE_TASK_RUNNING) {
+                    unfinished = 1;
+                    break;
+                }
+            }
+        }
+        if (!unfinished) {
+            STORAGE_REJECT("validation: an open day at/after 18:00 has no unfinished work");
+        }
+    }
+
     return 1;
 }
 
@@ -1167,11 +1196,10 @@ static void storage_show_log_tail(int maxLines)
         return;
     }
     show = total < maxLines ? total : maxLines;
-    start = total > 20 ? next : 0;
-    /* If maxLines < 20, skip older entries kept in the ring. */
-    if (show < 20) {
-        start = (start + (20 - show)) % 20;
-    }
+    /* "next" points at the oldest slot after wrapping, so the last
+     * "show" entries always start "show" slots before it (mod 20).
+     * This also works before the ring has filled (total < 20). */
+    start = (next - show + 20) % 20;
     printf("--- Last %d line(s) of data/run.log ---\n", show);
     for (i = 0; i < show; ++i) {
         printf("%s\n", kept[(start + i) % 20]);
