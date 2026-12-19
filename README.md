@@ -30,7 +30,9 @@
 
 因此当前框架运行时：新营业日提示会出现；菜单 3、4、5、6 会打印 `[MODULE B/C - PLACEHOLDER] ... not implemented yet`；添加请求或推进时间后可能出现 `Warning: snapshot could not be saved; state remains in memory.`。当前推进时间只会触发请求释放和等待超时，请求不会因 B 的调度而进入办理、完成，也不会生成日志；这是占位阶段的预期行为，不代表模拟规则已全部实现。
 
-`tests/test_framework.c` 目前覆盖 A 模块的框架测试，共 249 个检查；B、C 的业务逻辑测试将在对应模块实现后补充。
+A 侧的输入辅助已完善：输入行会去掉首尾空格/制表符/回车，超长行丢弃剩余部分并重新提示，EOF 与读错误会正确结束输入；相关行为由 `tests/test_ui_input.c` 覆盖。
+
+`tests/test_framework.c` 目前覆盖 A 模块的框架测试，共 249 个检查；`tests/test_ui_input.c` 覆盖输入辅助，共 32 个检查；`tests/test_tick_order.c` 用 B/C 的最小测试桩验证 tick 驱动顺序、调用次数、收厅边界和日志，共 106 个检查。三者合计 387 个检查，B、C 的正式业务逻辑测试将在对应模块实现后补充。
 
 ## 文档
 
@@ -60,6 +62,8 @@ src/elevator.c           简化电梯逻辑与电梯菜单（C，占位）
 src/storage.c            快照读写、运行日志与数据菜单（C，占位）
 data/                    运行期快照与日志目录（只跟踪 .gitkeep，运行文件不入库）
 tests/test_framework.c   A 模块框架烟雾测试（249 个检查）
+tests/test_ui_input.c    A 模块输入辅助单元测试（32 个检查）
+tests/test_tick_order.c  A 模块 tick 驱动顺序测试（106 个检查，内含 B/C 测试桩）
 tests/cli_smoke_input.txt 交互脚本样例（stdin 输入）
 docs/                    项目说明文档与后续报告、图表、截图
 CMakeLists.txt           CLion / CMake 构建脚本（C99；主程序 + 可选测试目标）
@@ -75,7 +79,7 @@ README.md                本文件
 
 1. 用 CLion 打开仓库根目录，等待 CMake 项目加载完成（本机验证环境：CLion 2026.2.2，CMake 4.3.1，Ninja，GCC 15.2.0）。
 2. 运行配置选择 `civic_scheduler`，点击运行；控制台出现 `Choose:` 后先点击运行控制台，再输入菜单编号。
-3. 单元测试目标为 `test_framework`；也可在终端执行 `ctest --test-dir cmake-build-debug --output-on-failure`。
+3. 单元测试目标为 `test_framework`、`test_ui_input`、`test_tick_order`；也可在终端执行 `ctest --test-dir cmake-build-debug --output-on-failure`，应看到 3 个测试全部通过。
 4. **工作目录注意**：CLion 的运行工作目录与 Dev-C++ 可能不同（本机验证时 CLion 默认在构建目录，Dev-C++ 在源码目录）。因此 `storage.c` 必须自行解析 `data/` 的位置，不能依赖某个 IDE 的默认当前目录；当前占位版尚未采用任何数据目录，正式实现时需同时用两个 IDE 验证。
 
 ### Dev-C++
@@ -90,9 +94,13 @@ README.md                本文件
 gcc -std=c99 -Wall -Wextra -pedantic -Iinclude src/main.c src/state.c src/ui.c src/request.c src/sim.c src/window.c src/schedule.c src/audit.c src/elevator.c src/storage.c -o civic_scheduler.exe
 gcc -std=c99 -Wall -Wextra -pedantic -Iinclude tests/test_framework.c src/state.c src/ui.c src/request.c src/sim.c src/window.c src/schedule.c src/audit.c src/elevator.c src/storage.c -o test_framework.exe
 ./test_framework.exe
+gcc -std=c99 -Wall -Wextra -pedantic -Iinclude tests/test_ui_input.c src/ui.c -o test_ui_input.exe
+test_ui_input.exe
+gcc -std=c99 -Wall -Wextra -pedantic -Iinclude tests/test_tick_order.c src/state.c src/ui.c src/request.c src/sim.c -o test_tick_order.exe
+test_tick_order.exe
 ```
 
-Windows 下把 `./test_framework.exe` 换成 `test_framework.exe` 即可。CLion 自带 CMake 也可直接配置，但需保证所用生成器与编译器可用。
+Windows 下把 `./test_framework.exe` 换成 `test_framework.exe` 即可。`test_ui_input` 会在当前目录写一个临时输入文件并在结束时删除，请在可写目录运行；`test_tick_order` 中的 B/C 函数只是测试桩，不代表正式模块已实现。CLion 自带 CMake 也可直接配置，但需保证所用生成器与编译器可用。
 
 ### 烟雾测试与交互脚本
 

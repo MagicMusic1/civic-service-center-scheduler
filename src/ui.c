@@ -16,12 +16,18 @@ static void ui_clear_input_line(void)
     }
 }
 
+static int ui_is_trim_char(char ch)
+{
+    return (ch == ' ' || ch == '\t' || ch == '\r') ? 1 : 0;
+}
+
 /* Print a prompt and read one trimmed line from standard input.
  * Return 1 on success; return 0 on EOF/read error or when the line
  * does not fit into the caller's buffer (the rest is discarded). */
 int ui_input_line(const char *prompt, char *buffer, int size)
 {
     size_t length;
+    size_t start;
 
     if (buffer == NULL || size <= 0) {
         return 0;
@@ -37,12 +43,25 @@ int ui_input_line(const char *prompt, char *buffer, int size)
     length = strlen(buffer);
     if (length > 0 && buffer[length - 1] == '\n') {
         buffer[length - 1] = '\0';
-        return 1;
-    }
-    if (!feof(stdin)) {
+    } else if (!feof(stdin)) {
         ui_clear_input_line();
         printf("Input is too long.\n");
         return 0;
+    }
+
+    /* Trim surrounding blanks so that pasted/typed spaces do not turn a
+     * valid number or menu choice into a rejected line. */
+    length = strlen(buffer);
+    while (length > 0 && ui_is_trim_char(buffer[length - 1])) {
+        length--;
+        buffer[length] = '\0';
+    }
+    start = 0;
+    while (buffer[start] != '\0' && ui_is_trim_char(buffer[start])) {
+        start++;
+    }
+    if (start > 0) {
+        memmove(buffer, buffer + start, length - start + 1);
     }
     return 1;
 }
@@ -83,7 +102,7 @@ int ui_input_range(const char *prompt, int low, int high, int *valueOut)
 
     for (;;) {
         if (!ui_input_int(prompt, &value)) {
-            if (feof(stdin)) {
+            if (feof(stdin) || ferror(stdin)) {
                 return 0;
             }
             continue;
@@ -113,7 +132,11 @@ int ui_input_time(const char *prompt, int *tickOut)
 
     for (;;) {
         if (!ui_input_line(prompt, line, (int)sizeof(line))) {
-            return 0;
+            /* An overlong line is recoverable; EOF/read errors are not. */
+            if (feof(stdin) || ferror(stdin)) {
+                return 0;
+            }
+            continue;
         }
         fields = sscanf(line, "%d:%d%1s", &hour, &minute, tail);
         if (fields != 2) {
