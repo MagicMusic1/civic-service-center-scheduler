@@ -1,4 +1,6 @@
-# IDE and build outputs
+# IDE 与构建产物：以下目录和文件由 IDE、CMake 或编译器在本地生成，不随工程提交。
+# 不同工具（CLion、Visual Studio、Dev-C++、MinGW 等）的产物目录和扩展名不同，
+# 因此分别列出；其中 cmake-build-*/、build/、Debug/、Release/ 是常见的构建目录。
 .idea/
 .vscode/
 cmake-build-*/
@@ -14,20 +16,23 @@ Release/
 *.depend
 *.res
 Makefile.win
+# Dev-C++ 等工具生成的中间目标文件目录
 Objects/
 
-# Runtime snapshots and logs
+# 运行时生成的快照与日志：程序运行后写入 data/ 的请求快照、资源快照和日志只属于
+# 本次本地运行数据，不随工程提交。data/ 目录本身由工程预先创建并随工程交付。
 data/requests.txt
 data/resources.txt
 data/run.log
+# 测试或手工调试产生的临时文件
 *.tmp
 
-# OS files
+# 操作系统自动生成的缓存文件
 .DS_Store
 Thumbs.db
 
-# Univer working files (the exported .docx is the committed deliverable)
+# Univer 工作文件：只有导出的 .docx 才是需要提交的交付物，Univer 源文件不入库。
 *.univer
 
-# Office lock/temporary files (e.g. Word ~$ lock files)
+# Office 打开文档时生成的锁文件/临时文件（例如 Word 的 ~$ 开头文件）
 ~$*

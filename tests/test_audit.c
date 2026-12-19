@@ -1,11 +1,20 @@
 /*
- * test_audit.c - audit metrics: waiting times, utilization, guide counts
- * and per-business-type statistics (rule section 6; T17 and T23).
+ * test_audit.c - 审计统计口径测试：等待时间、窗口利用率、引导任务计数
+ * 与分业务类型统计（对应《规则冻结_v1.1》第 6 节；场景 T17、T23）。
+ *
+ * 测试通过手工构造请求表、窗口累计 tick 和引导任务，直接调用
+ * audit_build_summary() 校验统计公式；AuditSummary 中负数 double 表示
+ * “无样本/分母为 0”（报告中显示 N/A），并非真实数值。本文件不保存快照。
  */
 #include "bank.h"
 #include "test_support.h"
 #include <string.h>
 
+/* 白盒构造：把 requests[slot] 填成指定 id、类型、到达 tick、状态、窗口、
+ * 服务起止 tick 的请求；其他字段清零，原始紧急度固定为 1，
+ * durationTick 由业务类型经 req_service_ticks() 得出。
+ * 用于直接拼出审计所需的 DONE/TIMEOUT/WAITING/SERVING/SCHEDULED 样本，
+ * 不经过录入与调度流程。 */
 static void set_request(int slot, int id, int type, int arrivalTick,
                         int state, int windowId, int startTick, int finishTick)
 {
@@ -23,6 +32,16 @@ static void set_request(int slot, int id, int type, int arrivalTick,
     r->finishTick = finishTick;
 }
 
+/* 测试场景：空状态下的审计摘要（规则 6）。
+ *
+ * state_reset() 后（tick 0、无请求/引导任务/窗口计时）调用
+ * audit_build_summary()：
+ * - 请求与引导任务各状态计数全为 0，电梯空驶/超载计数为 0；
+ * - 平均等待、最长等待、总利用率、各窗口利用率、各业务类型平均等待
+ *   均应为负数（哨兵值，表示无 DONE 样本或分母为 0，而不是 0）；
+ * - 各窗口的 available/busy/paused/maint 累计 tick 均为 0；
+ * - 各业务类型的 DONE/TIMEOUT 计数为 0。
+ * 该用例锁定了“空数据不误报 0.0”的显示口径。 */
 static void test_empty_summary(void)
 {
     AuditSummary s;
@@ -56,6 +75,27 @@ static void test_empty_summary(void)
     }
 }
 
+/* 测试场景 T17：手工核算的逐 tick 计时与审计口径（规则 5.2、6）。
+ *
+ * 时间线（全部在整分钟边界操作，nowTick 从 0 开始）：
+ * - 0 tick：暂停 W2（数组下标 1）→ PAUSED，W3（下标 2）开始检修 → MAINTENANCE；
+ * - 0 tick：录入 ENTERPRISE 请求 id1（紧急度 1），只有 W4（下标 3）能办理；
+ *   调度后 W4 于 0 tick 开始服务、180 tick 结束（15 分钟）。
+ * - 推进 5 分钟（60 tick）：W1 空闲不累计；W2 paused=60；W3 maint=60；
+ *   W4 busy=60，仍 SERVING（未到 180）。
+ * - 60 tick：恢复 W2、结束 W3 检修，两者回到 IDLE。
+ * - 推进 2 分钟（24 tick）到 84：W2、W3 空闲不计；W4 busy 增到 84。
+ * - 84 tick：对办理中的 W4 暂停 → 仍 SERVING、pausePending=1。
+ * - 推进 8 分钟（96 tick）到 180：第 180 个 tick 的计时先按 SERVING 计忙，
+ *   W4 busy 累计到 180，随后 id1 办完、请求 DONE（到达 0、开始 0，等待 0 分钟），
+ *   W4 的待生效暂停随即生效转为 PAUSED，pausePending 清 0。
+ * - 推进 1 分钟（12 tick）到 192：W4 以 PAUSED 状态累计 paused=12，busy 保持 180。
+ * 审计断言：
+ * - DONE=1、TIMEOUT=0、未完成=0、待办理=0，平均与最长等待均为 0.0 分钟；
+ * - busy=[0,0,0,180]；paused=[0,60,0,12]；maint=[0,0,60,0]；
+ * - 各窗口可用 tick = nowTick - paused - maint = [192,132,132,180]；
+ *   利用率 = [0,0,0,100]%；总利用率 = 180*100/636（四窗口可用之和 636）；
+ * - 分业务：ENTERPRISE DONE=1、平均等待 0.0；SOCIAL 无 DONE 样本，平均等待为负。 */
 static void test_t17_hand_computed_timeline(void)
 {
     AuditSummary s;
@@ -127,6 +167,34 @@ static void test_t17_hand_computed_timeline(void)
     CHECK(s.typeAverageWaitMinutes[REQ_TYPE_SOCIAL] < 0.0);
 }
 
+/* 测试场景 T23（含规则 6 的各项辅助统计）：DONE 样本、TIMEOUT、
+ * 未完成分类与分业务统计口径。
+ *
+ * 构造：nowTick=1200（距 08:00 已 100 分钟），requestCount=8，逐条手工设置：
+ *   id1 SOCIAL     到达 0    DONE    W1  开始 120  结束 192 → 等待 120 tick = 10 分钟
+ *   id2 MEDICAL    到达 0    DONE    W3  开始 0    结束 96  → 等待 0 分钟
+ *   id3 HOUSEHOLD  到达 0    TIMEOUT
+ *   id4 SOCIAL     到达 1100 WAITING（未分配）
+ *   id5 ENTERPRISE 到达 1190 SERVING W4 开始 1200 结束 1380（进行中）
+ *   id6 SOCIAL     到达 1300 SCHEDULED（未来到点）
+ *   id7 ENTERPRISE 到达 100  DONE    W4  开始 160  结束 340 → 等待 60 tick = 5 分钟
+ *   id8 MEDICAL    到达 800  TIMEOUT
+ * 请求口径：DONE=3；TIMEOUT=2；未完成=SCHEDULED+WAITING+SERVING=3；
+ * 待办理(WAITING)=1。等待统计只取 3 条 DONE 样本：(10+0+5)/3=5.0 分钟，
+ * 最长 10.0 分钟；TIMEOUT 与未完成样本不计入等待统计。
+ * 窗口计时手工设置：W1 busy=200/paused=100/maint=50；W2 busy=0；
+ * W3 busy=300；W4 busy=500/paused=200。nowTick=1200：
+ * 可用 tick = 1200 - paused - maint = [1050,1200,1200,1000]；
+ * 单窗口利用率 = [200*100/1050, 0, 25.0, 50.0]%；
+ * 总利用率 = (200+0+300+500)*100 / (1050+1200+1200+1000) = 1000*100/4450。
+ * 引导任务手工设为 WAITING/RUNNING/DONE 各 1 条，电梯空驶 7、超载 2；
+ * 审计摘要按引导任务状态分别计数并原样带出两个计数器。
+ * 分业务类型（每类独立统计，只用该类的 DONE 样本）：
+ * - SOCIAL：DONE 1（id1，等待 10 分钟），TIMEOUT 0；
+ * - MEDICAL：DONE 1（id2，等待 0 分钟），TIMEOUT 1（id8）；
+ * - HOUSEHOLD：DONE 0，TIMEOUT 1（id3）→ 平均等待为负（无样本）；
+ * - ENTERPRISE：DONE 1（id7，等待 5 分钟），TIMEOUT 0；
+ *   进行中的 id5 已开始办理但尚未 DONE，不进入任何等待统计。 */
 static void test_done_samples_timeouts_and_breakdown(void)
 {
     AuditSummary s;
@@ -200,6 +268,17 @@ static void test_done_samples_timeouts_and_breakdown(void)
     CHECK_NEAR(s.typeAverageWaitMinutes[REQ_TYPE_ENTERPRISE], 5.0);
 }
 
+/* 测试场景：单窗口可用 tick 为 0 时的哨兵口径，以及总利用率的分子分母
+ * 处理（规则 6）。
+ *
+ * 构造：nowTick=100，W1（数组下标 0）pausedTicks=100、busyTicks=0：
+ * - W1 可用 tick = 100 - 100 = 0，利用率必须为负数（分母为 0 显示 N/A），
+ *   不能按 0% 处理；W2 可用 100、busy=0 → 利用率 0.0%；
+ * - 总利用率 = Σbusy / Σavailable = 0/300 = 0.0%。
+ * 随后白盒把 W1 的 busyTicks 改为 5（可用仍为 0，这在真实状态中不会出现，
+ * 仅用于验证公式）：W1 自身利用率仍为负（分母为 0），但总利用率一律按
+ * Σbusy/Σavailable 计算，W1 的 5 个忙碌 tick 仍进入分子，结果为
+ * 5*100/300（分母是 W1 的 0 加上其余三窗口各 100）。 */
 static void test_zero_denominator_window(void)
 {
     AuditSummary s;
@@ -218,11 +297,13 @@ static void test_zero_denominator_window(void)
     audit_build_summary(&s);
     CHECK(s.windowAvailableTicks[0] == 0);
     CHECK(s.windowUtilization[0] < 0.0);
-    /* Total utilization = sum(busy) / sum(available); W1 adds no
-     * available ticks but its five busy ticks still enter the numerator. */
+    /* 总利用率 = Σbusy / Σavailable：W1 的可用 tick 为 0，不增加分母，
+     * 但它已有的 5 个 busy tick 仍计入分子。 */
     CHECK_NEAR(s.totalUtilization, 5.0 * 100.0 / 300.0);
 }
 
+/* 测试入口：依次执行空摘要、T17 手工时间线、T23 分类样本与零分母边界
+ * 四个测试场景，最后输出检查总数与失败数。 */
 int main(void)
 {
     test_empty_summary();
