@@ -1745,7 +1745,7 @@ void log_event(const char *fmt, ...)
  *         不调度窗口、不保存快照。
  * 输出：没有任何行时提示日志为空；否则先打印
  *       "--- Last N line(s) of data/run.log ---" 标题，再按时间先后顺序
- *       输出这 N 行（界面文本均为英文 ASCII，属于原样保留的输出，不汉化）。 */
+ *       输出这 N 行（界面文本为英文 ASCII）。 */
 static void storage_show_log_tail(int maxLines)
 {
     char root[STORAGE_PATH_MAX];
@@ -1812,7 +1812,7 @@ static void storage_show_log_tail(int maxLines)
      * 因此最后 show 行从 next 往前数第 show 个槽位开始，起点为
      * (next - show + 20) % 20；环尚未写满（total < 20）时该公式同样成立。 */
     start = (next - show + 20) % 20;
-    /* 标题保持英文 ASCII（界面输出不汉化），随后按时间顺序逐行输出。 */
+    /* 标题使用英文 ASCII，随后按时间顺序逐行输出。 */
     printf("--- Last %d line(s) of data/run.log ---\n", show);
     for (i = 0; i < show; ++i) {
         printf("%s\n", kept[(start + i) % 20]);
@@ -1828,7 +1828,7 @@ static void storage_show_log_tail(int maxLines)
  * 参数：无。
  * 返回值：无（选择 0，或输入函数因 EOF 等失败时退出菜单）。
  * 交互与行为：
- *   - 菜单文字与输入提示保持英文 ASCII（不汉化）；选项范围 0..3 由
+ *   - 菜单文字与输入提示使用英文 ASCII；选项范围 0..3 由
  *     ui_input_range() 校验，输入失败（如 EOF）则直接返回，避免死循环；
  *   - 选 1：调用 storage_save()；成功提示 "Snapshots saved to data/."，
  *     失败提示保存失败且内存状态未变（保存失败不影响内存，也不重试）；

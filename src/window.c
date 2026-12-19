@@ -293,7 +293,7 @@ int window_pause(int windowId)
  * 合法分支：
  *   - PAUSED -> IDLE：清 pausePending（正常为 0），记 WINDOW_RESUME；立即调度，
  *     让恢复后的窗口有机会按规则接走等待请求；打印 “Window Wn resumed.”。
- *   - SERVING 且 pausePending=1：取消待生效暂停（v1.0 新增的撤销路径）：
+ *   - SERVING 且 pausePending=1：取消待生效暂停：
  *     pausePending 清 0，状态仍为 SERVING，当前业务继续；记 WINDOW_PENDING_CANCEL；
  *     立即调度（窗口重新成为分配候选，先前被解除分配的等待请求可能重新
  *     分配给本窗口或其他更合适的窗口）；打印已取消的提示。

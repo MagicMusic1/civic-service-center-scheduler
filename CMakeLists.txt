@@ -17,9 +17,9 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 # 正式可执行文件的源文件分组，对应冻结的三人模块划分：
-# Member A 负责状态、输入输出、请求管理与 tick 驱动（state/ui/request/sim）；
-# Member B 负责窗口、调度与审计（window/schedule/audit）；
-# Member C 负责电梯与持久化（elevator/storage）。
+# 成员 A 负责状态、输入输出、请求管理与 tick 驱动（state/ui/request/sim）；
+# 成员 B 负责窗口、调度与审计（window/schedule/audit）；
+# 成员 C 负责电梯与持久化（elevator/storage）。
 # 新增或删减正式源文件时必须同步修改这里，保证正式构建恰为冻结的十个文件。
 set(CIVIC_A_SOURCES
     src/state.c

@@ -4,7 +4,7 @@
 
 /*
  * tests/test_framework.c
- * A 模块（Member A：state.c、ui.c、request.c、sim.c）的框架冒烟测试。
+ * A 模块（成员 A：state.c、ui.c、request.c、sim.c）的框架冒烟测试。
  *
  * 测试范围：
  *   1. 新营业日的共享状态默认值，以及业务类型/状态名称、固定业务规则表
@@ -626,7 +626,7 @@ static void test_simulation_driver(void)
     CHECK(dayClosed == 1);
 }
 
-/* ---- 测试替身：Member B/C 的符号以及日志、存储、菜单等 ----
+/* ---- 测试替身：成员 B/C 的符号以及日志、存储、菜单等 ----
  * 本测试只链接 A 的 state.c、ui.c、request.c、sim.c，下列函数仅用于满足链接，
  * 除 audit_build_summary 做最小清零外均为空实现，不体现任何正式业务规则。
  * 这样 A 的 sim.c 调用的 B/C 步骤不会产生真实效果，便于隔离验证 A 的行为；

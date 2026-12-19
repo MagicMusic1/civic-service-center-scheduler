@@ -6,8 +6,7 @@
  *
  * 运行前提：测试进程的当前工作目录必须是 CWD 沙箱，其中包含
  * CMakeLists.txt、include/bank.h 与 data/ 目录；CMake 为 ctest 创建并选定
- * 该沙箱，避免读写真实仓库的 data/。测试中的英文字符串是文件内容或
- * CHECK 的调试输出，属于数据而非注释，不能改动。
+ * 该沙箱，避免读写真实仓库的 data/。
  */
 #include "bank.h"
 #include "test_support.h"
@@ -531,7 +530,7 @@ static void test_moving_and_closed_snapshots(void)
  *   读回整个文件并用 strstr 校验两行都存在，验证日志是追加而不是覆盖；
  * - nowTick=2*TICKS_PER_HOUR(1440)（10:00）再写 TEST log line three，
  *   重新读回校验时间戳 [10:00:00]。
- * 这些英文日志内容是测试数据（不能改动），不属于英文注释。 */
+ * 日志文本使用英文，与实现中的 run.log 格式一致。 */
 static void test_log_timestamps(void)
 {
     char logText[TEST_TEXT_MAX];

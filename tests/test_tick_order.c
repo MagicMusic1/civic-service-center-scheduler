@@ -5,7 +5,7 @@
 
 /*
  * tests/test_tick_order.c
- * A 模块（Member A 的 sim.c）的 tick 驱动顺序测试。
+ * A 模块（成员 A 的 sim.c）的 tick 驱动顺序测试。
  *
  * 验证内容：
  *   - 每个 tick 内 B/C 步骤的调用顺序与次数：window_account_tick（记为 '0'，
@@ -188,7 +188,7 @@ static int call_sequence_is_pattern(const char *pattern, int repeats)
     return 1;
 }
 
-/* ---- Member B / Member C 符号的测试替身 ----
+/* ---- 成员 B / 成员 C 符号的测试替身 ----
  * 说明：这些替身只实现校验 A 的 tick 顺序所需的最小行为，不是正式业务实现。
  * 每个替身会在 gCallSequence 中记录自己的步骤字符，并让 gOrderViolations 在
  * 发现“前序步骤未生效”时递增。 */

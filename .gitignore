@@ -31,7 +31,7 @@ data/run.log
 .DS_Store
 Thumbs.db
 
-# Univer 工作文件：只有导出的 .docx 才是需要提交的交付物，Univer 源文件不入库。
+# 文档编辑器的中间工作文件：只提交导出的 .docx，源工作文件不入库。
 *.univer
 
 # Office 打开文档时生成的锁文件/临时文件（例如 Word 的 ~$ 开头文件）
