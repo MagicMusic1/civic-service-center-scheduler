@@ -28,3 +28,6 @@ Thumbs.db
 
 # Univer working files (the exported .docx is the committed deliverable)
 *.univer
+
+# Office lock/temporary files (e.g. Word ~$ lock files)
+~$*

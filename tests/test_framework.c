@@ -4,15 +4,16 @@
 
 /*
  * Framework smoke tests for Member A's modules (state, UI helpers,
- * request management, tick driver). B and C are placeholders in this
- * phase, so this test does NOT verify dispatch, service completion,
- * time accounting, elevator behaviour or persistence.
+ * request management, tick driver). The B and C functions used by the
+ * driver are replaced by the small test doubles below, so this file
+ * keeps testing only Member A's behaviour. Dispatch, service completion,
+ * elevator behaviour, persistence and full-system scenarios have their
+ * own test executables.
  *
  * Build (from the repository root):
  *   gcc -std=c99 -Wall -Wextra -pedantic-errors -Iinclude ^
  *       tests\test_framework.c src\state.c src\ui.c src\request.c ^
- *       src\sim.c src\window.c src\schedule.c src\audit.c ^
- *       src\elevator.c src\storage.c -o test_framework.exe
+ *       src\sim.c -o test_framework.exe
  */
 
 static int gChecks = 0;
@@ -419,6 +420,108 @@ static void test_simulation_driver(void)
     CHECK(sim_advance_minutes(1) == 12);
     CHECK(nowTick == 7200);
     CHECK(dayClosed == 1);
+}
+
+/* Test doubles: Member B/C symbols are intentionally inert here. */
+void log_event(const char *fmt, ...)
+{
+    (void)fmt;
+}
+
+void window_account_tick(void)
+{
+}
+
+void window_complete_services(void)
+{
+}
+
+void window_menu(void)
+{
+}
+
+int window_pause(int windowId)
+{
+    (void)windowId;
+    return 0;
+}
+
+int window_resume(int windowId)
+{
+    (void)windowId;
+    return 0;
+}
+
+int window_start_maintenance(int windowId)
+{
+    (void)windowId;
+    return 0;
+}
+
+int window_end_maintenance(int windowId)
+{
+    (void)windowId;
+    return 0;
+}
+
+void schedule_dispatch(void)
+{
+}
+
+void audit_menu(void)
+{
+}
+
+void audit_build_summary(AuditSummary *out)
+{
+    if (out != 0) {
+        memset(out, 0, sizeof(*out));
+    }
+}
+
+void elevator_tick(void)
+{
+}
+
+void elevator_menu(void)
+{
+}
+
+int elevator_add_task(int fromFloor, int toFloor, int count)
+{
+    (void)fromFloor;
+    (void)toFloor;
+    (void)count;
+    return -1;
+}
+
+int elevator_start_maintenance(void)
+{
+    return 0;
+}
+
+int elevator_end_maintenance(void)
+{
+    return 0;
+}
+
+void storage_set_program_path(const char *programPath)
+{
+    (void)programPath;
+}
+
+int storage_load(void)
+{
+    return 0;
+}
+
+int storage_save(void)
+{
+    return 0;
+}
+
+void storage_menu(void)
+{
 }
 
 int main(void)

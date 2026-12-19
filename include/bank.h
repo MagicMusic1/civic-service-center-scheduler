@@ -10,9 +10,8 @@
  *   - All times are ticks (1 tick = 5 seconds, 08:00 = tick 0).
  *   - Members: A = state/request/ui/sim/main, B = window/schedule/audit,
  *              C = elevator/storage.
- *   - PLACEHOLDER functions in src/window.c, schedule.c, audit.c, elevator.c
- *     and storage.c are not part of the final behaviour; the owner of each
- *     file replaces them with the real implementation.
+ *   - All modules are implemented; command-level helpers allow menus and
+ *     tests to reuse the same transition rules.
  */
 
 /* ------------------------------------------------------------------ */
@@ -44,6 +43,15 @@
 #define REQ_ERR_CLOSED          (-2)   /* day closed or nowTick >= 18:00 */
 #define REQ_ERR_TIME            (-3)   /* arrivalTick < nowTick or > 18:00 */
 #define REQ_ERR_FULL            (-4)   /* request table is full */
+
+/* Guide-task entry results: a new task id (> 0) on success, or one of
+ * the negative codes below. Checked in this order: closed/18:00, input,
+ * overload, maintenance, table full. */
+#define GUIDE_ERR_CLOSED        (-1)
+#define GUIDE_ERR_INPUT         (-2)
+#define GUIDE_ERR_OVERLOAD      (-3)
+#define GUIDE_ERR_MAINTENANCE   (-4)
+#define GUIDE_ERR_FULL          (-5)
 
 /* ------------------------------------------------------------------ */
 /* Enumerations                                                        */
@@ -227,17 +235,56 @@ void window_account_tick(void);
 /* Called by sim.c after time advances: complete SERVING requests whose
  * finishTick == nowTick and update windows. No dispatch, no save. */
 void window_complete_services(void);
-/* Window queries, pause/resume (including cancelling a pending pause),
- * maintenance start/end. Successful commands call schedule_dispatch()
- * and storage_save() themselves. */
+/* Interactive window management menu: queries, pause/resume (including
+ * cancelling a pending pause) and maintenance start/end. Legal commands
+ * log, update state, dispatch through schedule_dispatch() where needed,
+ * and are saved once by the menu after a successful command. */
 void window_menu(void);
 /* Assign waiting requests and start service on IDLE windows. Called by
  * sim.c each tick, after session changes, and after successful request
  * entry. Does not save a snapshot. */
 void schedule_dispatch(void);
+
+/* Command-level window actions used by window_menu and tests. Each
+ * returns 1 when the transition is legal and 0 when rejected. A
+ * successful action logs the change, releases waiting assignments where
+ * needed and calls schedule_dispatch(); it does NOT save snapshots. The
+ * menu calls storage_save() once after a successful action. */
+int window_pause(int windowId);
+int window_resume(int windowId);
+int window_start_maintenance(int windowId);
+int window_end_maintenance(int windowId);
 /* Read-only audit report: required metrics, auxiliary statistics and
  * per-business-type DONE/TIMEOUT/average waiting. No snapshot save. */
 void audit_menu(void);
+
+/* Audit summary computed only in audit.c. Negative double values mean
+ * that no DONE sample exists (waiting metrics) or that the denominator
+ * is zero (utilization); print them as N/A. Utilization values are
+ * percentages (0..100). The report and tests both use this function. */
+typedef struct {
+    int requestDoneCount;
+    int requestTimeoutCount;
+    int requestUnfinishedCount;
+    int requestWaitingCount;
+    double averageWaitMinutes;
+    double longestWaitMinutes;
+    int windowAvailableTicks[WINDOW_COUNT];
+    double windowUtilization[WINDOW_COUNT];
+    double totalUtilization;
+    int windowBusyTicks[WINDOW_COUNT];
+    int windowPausedTicks[WINDOW_COUNT];
+    int windowMaintTicks[WINDOW_COUNT];
+    int guideWaitingCount;
+    int guideRunningCount;
+    int guideDoneCount;
+    int elevatorEmptyRunCount;
+    int elevatorOverloadCount;
+    int typeDoneCount[REQ_TYPE_COUNT];
+    int typeTimeoutCount[REQ_TYPE_COUNT];
+    double typeAverageWaitMinutes[REQ_TYPE_COUNT];
+} AuditSummary;
+void audit_build_summary(AuditSummary *out);
 
 /* ------------------------------------------------------------------ */
 /* C: elevator guidance (elevator.c) and persistence (storage.c).      */
@@ -245,9 +292,22 @@ void audit_menu(void);
 /* ------------------------------------------------------------------ */
 /* Advance the elevator by one tick (at most one floor), no save.       */
 void elevator_tick(void);
-/* Guidance task entry, elevator maintenance and state display.
- * Successful commands call storage_save() themselves. */
+/* Interactive elevator guidance menu: task entry, maintenance and state
+ * display. Successful commands are saved once by the menu. */
 void elevator_menu(void);
+
+/* Command-level elevator actions used by elevator_menu and tests.
+ * elevator_add_task returns the new task id (> 0) or GUIDE_ERR_*. The
+ * two maintenance helpers return 1 on success and 0 when rejected.
+ * Every attempt is logged; snapshots are saved by elevator_menu, not
+ * here. These functions do not dispatch window requests. */
+int elevator_add_task(int fromFloor, int toFloor, int count);
+int elevator_start_maintenance(void);
+int elevator_end_maintenance(void);
+
+/* Optional hint for locating the project root when the current working
+ * directory is outside the project tree. main() passes argv[0]. */
+void storage_set_program_path(const char *programPath);
 /* Load both snapshots. Return 0 = loaded successfully (state replaced
  * atomically), 1 = both snapshots absent and state_reset() applied for
  * a new day, -1 = one snapshot missing/corrupt or validation failed

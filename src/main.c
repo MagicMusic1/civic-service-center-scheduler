@@ -25,11 +25,14 @@ static void main_print_menu(void)
     printf("0. Exit\n");
 }
 
-int main(void)
+int main(int argc, char *argv[])
 {
     int choice;
     int loadResult;
 
+    if (argc > 0 && argv != 0 && argv[0] != 0) {
+        storage_set_program_path(argv[0]);
+    }
     state_reset();
     loadResult = storage_load();
     if (loadResult < 0) {
