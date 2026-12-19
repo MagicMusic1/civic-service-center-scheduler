@@ -12,6 +12,9 @@ Release/
 *.out
 *.layout
 *.depend
+*.res
+Makefile.win
+Objects/
 
 # Runtime snapshots and logs
 data/requests.txt
@@ -22,3 +25,6 @@ data/run.log
 # OS files
 .DS_Store
 Thumbs.db
+
+# Univer working files (the exported .docx is the committed deliverable)
+*.univer
