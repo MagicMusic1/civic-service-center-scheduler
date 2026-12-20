@@ -163,8 +163,8 @@ int ui_input_range(const char *prompt, int low, int high, int *valueOut)
  * 参数：prompt 提示文本；tickOut 输出换算后的 tick，可为 NULL（只校验不输出）。
  * 返回：1 成功；0 仅在 stdin 遇到 EOF/读错误时。
  * 细节：
- *   - 用 sscanf 按 "%d:%d%1s" 解析，要求恰好两个整数字段（fields == 2），
- *     即形如 H:MM 或 HH:MM 且后面没有多余非空白字符；否则提示 Invalid time. 并重输；
+ *   - 严格校验整行是 5 个字符的 HH:MM（两位数字 + 冒号 + 两位数字），
+ *     不接受正负号、单数字、秒或尾随字符；否则提示 Invalid time. 并重输；
  *   - 小时限定 0..23、分钟限定 0..59，越界提示 00:00 到 23:59 后重输；
  *   - 换算公式：tick = ((hour - 8) * 60 + minute) * TICKS_PER_MINUTE，08:00 = 0；
  *     因此 08:00 之前的时刻会得到负 tick，本函数仍会接受，随后由业务校验
@@ -174,10 +174,7 @@ int ui_input_range(const char *prompt, int low, int high, int *valueOut)
 int ui_input_time(const char *prompt, int *tickOut)
 {
     char line[UI_LINE_SIZE];
-    char tail[2];
-    int hour;
-    int minute;
-    int fields;
+    int hour, minute;
 
     for (;;) {
         if (!ui_input_line(prompt, line, (int)sizeof(line))) {
@@ -187,12 +184,15 @@ int ui_input_time(const char *prompt, int *tickOut)
             }
             continue;
         }
-        fields = sscanf(line, "%d:%d%1s", &hour, &minute, tail);
-        if (fields != 2) {
+        if (strlen(line) != 5 || line[2] != ':' ||
+            line[0] < '0' || line[0] > '9' || line[1] < '0' || line[1] > '9' ||
+            line[3] < '0' || line[3] > '9' || line[4] < '0' || line[4] > '9') {
             printf("Invalid time. Use HH:MM.\n");
             continue;
         }
-        if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+        hour = (line[0] - '0') * 10 + (line[1] - '0');
+        minute = (line[3] - '0') * 10 + (line[4] - '0');
+        if (hour > 23 || minute > 59) {
             printf("Invalid time. Use 00:00 to 23:59.\n");
             continue;
         }

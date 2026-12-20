@@ -184,28 +184,28 @@ void audit_build_summary(AuditSummary *out)
     out->elevatorOverloadCount = elevator.overloadCount;
 }
 
-/* audit_print_double - 按指定列宽打印一个审计数值；负数哨兵打印为 N/A。
- * 参数：
- *   value    要打印的数值（等待分钟数或百分比）；value < 0 表示无样本/分母为 0；
- *   width    最小输出宽度（printf 的 %*s 右对齐；0 表示不补齐）；
- *   decimals 为 0 时按整数格式 "%.0f" 打印，非 0 时按 "%.2f"（两位小数）打印
- *            ——规则要求等待时间与利用率均保留 2 位小数，因此报表传入 0 或 2；
- *   suffix   紧跟在数值或“N/A”之后的固定文本，例如 " min\n"、"%\n" 或空串。
- * 返回：无。副作用：只向标准输出打印（数值先写入 32 字节局部缓冲），
- *   不修改任何全局状态、不写日志、不保存快照。
- * 说明：N/A 与报表其他表头一样保持英文 ASCII，以兼容控制台编码。 */
+/* audit_print_double - 按列宽 width 打印审计数值；负数哨兵打印不带单位的 N/A。
+ * 保留两位小数时按 round-half-to-even 舍入，避免不同 C 运行库 printf 的平局差异；
+ * decimals 为 0 时按整数打印；suffix 为数值后的单位/换行，值无效时只保留换行。 */
 static void audit_print_double(double value, int width, int decimals, const char *suffix)
 {
     char number[32];
+    double scaled, fraction;
+    long whole, hundredths;
 
     if (value < 0.0) {
-        printf("%*s%s", width, "N/A", suffix);
+        printf("%*s", width, "N/A");
+        if (suffix[0] != '\0' && suffix[strlen(suffix) - 1] == '\n') putchar('\n');
         return;
     }
     if (decimals == 0) {
         snprintf(number, sizeof(number), "%.0f", value);
     } else {
-        snprintf(number, sizeof(number), "%.2f", value);
+        scaled = value * 100.0;
+        whole = (long)scaled;
+        fraction = scaled - (double)whole;
+        hundredths = whole + ((fraction > 0.5 || (fraction == 0.5 && (whole % 2) != 0)) ? 1 : 0);
+        snprintf(number, sizeof(number), "%ld.%02ld", hundredths / 100, hundredths % 100);
     }
     printf("%*s%s", width, number, suffix);
 }
