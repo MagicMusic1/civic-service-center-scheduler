@@ -63,6 +63,8 @@
 - Embarcadero Dev-C++ 6.3：打开 `civic_scheduler.dev` 后项目树列出 10 个单元，F9 重新编译完整工程成功（输出约 388 KB，1.34s），F10 启动主菜单（无快照时按新营业日启动）并以返回码 0 退出。
 - 交互脚本 `tests/cli_smoke_input.txt` 在干净 `data/` 下用 GCC 15 与 GCC 9 两版可执行文件各跑一遍，退出码均为 0，覆盖请求录入、窗口暂停/取消/检修、时间推进、电梯任务、审计、保存/重载/日志、18:00 收厅及收厅后拒绝；结束后 `data/requests.txt` 显示 2 条 DONE 请求，`resources.txt` 为 `nowTick 7200`、`dayClosed 1`。
 
+- 截图/答辩演示脚本 `tests/screenshot_demo_input.txt`（39 行）在干净 `data/` 下用 GCC 15 与 GCC 9 两版可执行文件各跑一遍，退出码均为 0，两版输出逐字节一致（194 行，标准错误为空）；审计结果为 DONE=5、TIMEOUT=0、平均等待 1.20 分钟、最长等待 6.00 分钟、电梯空驶 1 次，详见 [tests/截图测试样例说明.md](tests/截图测试样例说明.md)。
+
 ### 已知限制与环境说明
 
 - 本机安装的 Dev-C++ 是 **6.3（TDM-GCC 9.2.0）**，不是课程模板示例中的 Dev-C++ 5.4.0 / MinGW 4.7.2；5.4.0 未安装也未验证。6.3 通过不等同于 5.4.0 通过，若需在 5.4.0 上提交应另做实测。
@@ -109,6 +111,8 @@ tests/test_storage.c     存储测试（174 个检查）
 tests/test_system.c      系统集成测试（169 个检查）
 tests/test_support.h     测试辅助宏与计数
 tests/cli_smoke_input.txt 交互脚本样例（stdin 输入）
+tests/screenshot_demo_input.txt 截图/答辩演示样例的 stdin 输入脚本（39 行）
+tests/截图测试样例说明.md      截图样例的场景、预期输出与运行方法
 docs/                    项目说明文档、答辩 PPT 与后续报告、图表、截图
 CMakeLists.txt           CLion / CMake 构建脚本（C99；主程序 + 8 个测试目标）
 civic_scheduler.dev      Dev-C++ 工程文件（10 个编译单元）
@@ -171,6 +175,10 @@ Get-Content tests\cli_smoke_input.txt | .\civic_scheduler.exe
 ```
 
 cmd 下可执行 `civic_scheduler.exe < tests\cli_smoke_input.txt`。脚本会修改 `data/`，运行结束后如看到 `Snapshots saved to data.`、`Current time: 18:00:00. The center is now closed.`，且退出码为 0，即与当前版本预期一致。复跑前请删除 `data/requests.txt`、`data/resources.txt`、`data/run.log`（保留 `.gitkeep`），否则程序会按已有快照续业，输入序列不再匹配。
+
+### 截图与答辩演示测试样例
+
+`tests/screenshot_demo_input.txt` 是面向全屏截图和答辩演示的正常流程样例（39 行输入）：08:00 录入五条请求占满 W1–W4 并使 #5 在 W1 排队，提交两个电梯引导任务，推进 15 分钟到 08:15，输出审计并保存退出。预期审计结果为五条请求全部 DONE，平均等待 1.20 分钟，最长等待 6.00 分钟，窗口利用率分别为 80.00% / 53.33% / 80.00% / 100.00%，总利用率 78.33%，电梯空驶 1 次、引导任务完成 2 个。运行前同样需要清空 `data/` 旧运行文件，结束后清理。完整步骤、预期输出与全屏截图摆放建议见 [tests/截图测试样例说明.md](tests/截图测试样例说明.md)。
 
 ## 后续工作
 
