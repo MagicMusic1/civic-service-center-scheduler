@@ -30,7 +30,7 @@
 | 窗口调度与审计 | B | `src/window.c`、`src/schedule.c`、`src/audit.c` | 窗口状态机与计时、待生效暂停/取消/改派、调度分配与开始办理、审计汇总与报表 |
 | 电梯引导与文件保存 | C | `src/elevator.c`、`src/storage.c` | 简化电梯状态机、任务录入/超载/检修、快照成对读写与校验、追加日志、数据管理菜单 |
 
-源码规模（含空行与注释）：10 个 `src/*.c` 共 4,772 行，`include/bank.h` 522 行；测试文件与测试辅助头共 4,090 行。
+源码规模（含空行与注释）：10 个 `src/*.c` 共 4,772 行，`include/bank.h` 522 行；C 测试文件与测试辅助头共 4,090 行（不含 `tests/independent_v2/` 下的独立验收脚本）。
 
 ### 运行行为摘要
 
@@ -64,6 +64,8 @@
 - 交互脚本 `tests/cli_smoke_input.txt` 在干净 `data/` 下用 GCC 15 与 GCC 9 两版可执行文件各跑一遍，退出码均为 0，覆盖请求录入、窗口暂停/取消/检修、时间推进、电梯任务、审计、保存/重载/日志、18:00 收厅及收厅后拒绝；结束后 `data/requests.txt` 显示 2 条 DONE 请求，`resources.txt` 为 `nowTick 7200`、`dayClosed 1`。
 
 - 截图/答辩演示脚本 `tests/screenshot_demo_input.txt`（39 行）在干净 `data/` 下用 GCC 15 与 GCC 9 两版可执行文件各跑一遍，退出码均为 0，两版输出逐字节一致（194 行，标准错误为空）；审计结果为 DONE=5、TIMEOUT=0、平均等待 1.20 分钟、最长等待 6.00 分钟、电梯空驶 1 次，详见 [tests/截图测试样例说明.md](tests/截图测试样例说明.md)。
+
+- 独立验收测试样例 v2：`tests/independent_v2/run_independent_tests_v2.py`（914 行，外部提供、原样收入）在两套 GCC 环境下各运行一次，退出码均为 0，均 10/10 项通过；白盒/性质检查 1,165,985 个、0 失败，5 天确定性模糊测试完成 692 个请求、记录 596 次超时、55 次保存/重载往返；两份原始输出逐字节一致（964 字节）。该脚本仅用于独立验证，不参与 CMake/Dev-C++ 构建；测试样例、原始输出和可直接写入报告的文字见 [tests/独立验收测试样例说明_v2.md](tests/独立验收测试样例说明_v2.md)。
 
 ### 已知限制与环境说明
 
@@ -113,6 +115,8 @@ tests/test_support.h     测试辅助宏与计数
 tests/cli_smoke_input.txt 交互脚本样例（stdin 输入）
 tests/screenshot_demo_input.txt 截图/答辩演示样例的 stdin 输入脚本（39 行）
 tests/截图测试样例说明.md      截图样例的场景、预期输出与运行方法
+tests/independent_v2/    独立验收测试 v2 脚本与两套 GCC 的原始输出
+tests/独立验收测试样例说明_v2.md 独立验收测试样例（报告用）
 docs/                    项目说明文档、答辩 PPT 与后续报告、图表、截图
 CMakeLists.txt           CLion / CMake 构建脚本（C99；主程序 + 8 个测试目标）
 civic_scheduler.dev      Dev-C++ 工程文件（10 个编译单元）

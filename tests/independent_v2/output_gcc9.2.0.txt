@@ -1,0 +1,12 @@
+[PASS] V2_BUILD_APP — zero warnings
+[PASS] V2_BUILD_WHITEBOX — zero warnings
+[PASS] V2_STRICT_TIME_PARSE — rejected all 11 malformed times (got 11) and accepted trimmed ' 08:00 '
+[PASS] V2_CLEAN_NA_AUDIT — N/A printed cleanly without 'min' or '%' suffixes
+[PASS] V2_OVERLONG_LINE_RECOVERY — recovered cleanly after 220-char lines in main & request menus
+[PASS] V2_POST_1800_OPEN_AND_PAUSED_CLOSE — window/elevator ops work past 18:00 while OPEN; closes at 18:15 with W4 PAUSED & reloads cleanly
+[PASS] V2_LOG_TAIL_RING_BUFFER — exact last 20 of 33 log lines match in order
+[PASS] V2_CRLF_AND_NO_FINAL_NEWLINE — CRLF snapshots without trailing newline load cleanly
+[PASS] V2_ADVANCE_CANCEL_AND_EOF — cancel/negative/invalid advance handled & clean EOF exit
+[PASS] V2_WHITEBOX_HARNESS — WHITEBOX_V2_SUMMARY: checks=1165985 failures=0 | WHITEBOX_V2_FUZZ: days=5 totalDone=692 totalTimeout=596 reloads=55
+
+V2 RESULT: passed=10 failed=0
