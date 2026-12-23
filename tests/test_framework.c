@@ -18,9 +18,9 @@
  *   6. sim_advance_minutes 的整分钟推进、非法输入、释放/超时时机、收厅条件
  *      （两类任务都清空、18:00 起、可发生在非整分钟）与收厅后冻结。
  *
- * 测试替身：本文件只链接 A 的四个源文件；B/C 模块（窗口计时、服务完成、
+ * 测试替身：本文件只链接 A 的四个源文件；B/C/D 模块（窗口计时、服务完成、
  *   调度、电梯、审计、存储）以及 log_event 由文件末尾的空桩函数提供，
- *   因此这里只验证 A 自身的行为，不验证 B/C 业务规则。调度、服务完成、
+ *   因此这里只验证 A 自身的行为，不验证 B/C/D 业务规则。调度、服务完成、
  *   电梯、持久化与整系统场景由各自的测试可执行文件覆盖。
  *
  * 编译命令（在仓库根目录执行）：
@@ -229,7 +229,7 @@ static void test_clock_formatting(void)
  *   - 容量边界：已有 499 条时可成功录入第 500 条；再录入返回 REQ_ERR_FULL，
  *     且计数与 nextRequestId 不变。
  * 说明：为快速到达容量边界，测试直接设置 requestCount/nextRequestId，
- *       不执行 500 次真实录入；本文件不依赖 B/C 模块。
+ *       不执行 500 次真实录入；本文件不依赖 B/C/D 模块。
  */
 static void test_request_add_validation(void)
 {
@@ -334,7 +334,7 @@ static void test_request_add_validation(void)
  *   - DONE/SERVING 等非 WAITING 状态不参与超时，正在办理的服务不会中断；
  *   - 已收厅（dayClosed=1）时两个函数都不做任何释放或超时。
  * 说明：测试直接设置 nowTick 模拟时间推进，不经过 sim_advance_minutes，
- *       以隔离这两个 A 的 tick 步骤，不依赖 B/C 模块行为。
+ *       以隔离这两个 A 的 tick 步骤，不依赖 B/C/D 模块行为。
  */
 static void test_release_and_timeout(void)
 {
@@ -517,7 +517,7 @@ static void test_aging_and_precedes(void)
  *   - 每个 tick 固定调用顺序为：window_account_tick（此时 nowTick 还是旧值）→
  *     nowTick 加 1 → req_release_due → window_complete_services →
  *     req_timeout_waiting → schedule_dispatch → elevator_tick → 末尾收厅判定；
- *     本文件的 B/C 函数都是空桩，不检查该顺序，顺序由 test_tick_order.c 验证；
+ *     本文件的 B/C/D 函数都是空桩，不检查该顺序，顺序由 test_tick_order.c 验证；
  *   - 到 nowTick>=7200（18:00）且没有 SCHEDULED/WAITING/SERVING 请求，
  *     也没有 WAITING/RUNNING 引导任务时，在 tick 末尾置 dayClosed=1 并立即停止，
  *     所以实际推进量可能小于请求的分钟数，收厅可发生在非整分钟时刻；
@@ -527,7 +527,7 @@ static void test_aging_and_precedes(void)
  *   未完成请求或未完成引导任务分别阻止收厅（置 DONE 后下一 tick 收厅）、
  *   DONE/TIMEOUT 记录不阻止收厅。
  * 说明：本文件链接的是空桩（见下方“测试替身”），所以本场景只验证 A 的 sim.c
- *   的推进、到点释放/超时与收厅逻辑，不验证 B/C 模块的办理、调度或电梯行为。
+ *   的推进、到点释放/超时与收厅逻辑，不验证 B/C/D 模块的办理、调度或电梯行为。
  */
 static void test_simulation_driver(void)
 {
@@ -626,11 +626,11 @@ static void test_simulation_driver(void)
     CHECK(dayClosed == 1);
 }
 
-/* ---- 测试替身：成员 B/C 的符号以及日志、存储、菜单等 ----
+/* ---- 测试替身：成员 B/C/D 的符号以及日志、存储、菜单等 ----
  * 本测试只链接 A 的 state.c、ui.c、request.c、sim.c，下列函数仅用于满足链接，
  * 除 audit_build_summary 做最小清零外均为空实现，不体现任何正式业务规则。
- * 这样 A 的 sim.c 调用的 B/C 步骤不会产生真实效果，便于隔离验证 A 的行为；
- * 正式实现见 B/C 负责的模块，切勿把这些桩函数复制到正式代码中。
+ * 这样 A 的 sim.c 调用的 B/C/D 步骤不会产生真实效果，便于隔离验证 A 的行为；
+ * 正式实现见 B/C/D 负责的模块，切勿把这些桩函数复制到正式代码中。
  */
 
 /* 忽略全部日志输出，不存储也不打印；fmt 未使用，用 (void) 消除编译警告。 */
@@ -692,7 +692,7 @@ void schedule_dispatch(void)
 {
 }
 
-/* 空实现：真实审计菜单由 B 模块提供；这里不交互。 */
+/* 空实现：真实审计菜单由 D 模块提供；这里不交互。 */
 void audit_menu(void)
 {
 }
@@ -712,7 +712,7 @@ void elevator_tick(void)
 {
 }
 
-/* 空实现：真实电梯菜单由 C 模块提供；这里不交互。 */
+/* 空实现：真实电梯菜单由 D 模块提供；这里不交互。 */
 void elevator_menu(void)
 {
 }

@@ -2,7 +2,7 @@
 #include <stdio.h>
 
 /*
- * elevator.c - 简化电梯 E1 与引导任务（成员 C；规则冻结书 v1.1 第 4 节）
+ * elevator.c - 简化电梯 E1 与引导任务（成员 D；规则冻结书 v1.1 第 4 节）
  *
  * 【对象与约束】
  *   - 引导任务：id、fromFloor/toFloor（1..5 且不相等）、count（1..8）、

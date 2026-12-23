@@ -8,7 +8,7 @@
  * A 模块（成员 A 的 sim.c）的 tick 驱动顺序测试。
  *
  * 验证内容：
- *   - 每个 tick 内 B/C 步骤的调用顺序与次数：window_account_tick（记为 '0'，
+ *   - 每个 tick 内 B/D 步骤的调用顺序与次数：window_account_tick（记为 '0'，
  *     在 nowTick 自增前调用）→ window_complete_services（'2'）→
  *     schedule_dispatch（'4'）→ elevator_tick（'5'），即每 tick 序列 "0245"；
  *   - 规则规定的完整 tick 顺序为：先由 window_account_tick 按旧 nowTick 计时，
@@ -24,9 +24,9 @@
  *
  * 测试替身说明：
  *   B 的函数（window_account_tick、window_complete_services、schedule_dispatch）
- *   与 C 的函数（elevator_tick、storage_* 等）在本文件中由小型替身实现。它们只
+ *   与 C/D 的函数（elevator_tick、storage_* 等）在本文件中由小型替身实现。它们只
  *   提供检查 A 的 tick 顺序、调用次数、收厅边界与日志所需的最小可观察行为，
- *   并不验证也不实现 B/C 的正式业务规则（如完整调度、暂停/维护、引导路线等）；
+ *   并不验证也不实现 B/C/D 的正式业务规则（如完整调度、暂停/维护、引导路线等）；
  *   这些替身不得复制到正式模块中。
  *
  * 编译命令（在仓库根目录执行）：
@@ -107,7 +107,7 @@ static int gMockGuideFinishTick = 0;
  * 用途：清空所有日志、调用序列、各步调用计数、记录到的 nowTick 与顺序违例，
  *       并把两个测试开关恢复默认 0；使每个测试场景从干净的观测状态开始。
  * 参数：无。返回值：无。
- * 副作用：修改本文件的全部全局观测变量；不改变 A/B/C 的共享业务状态（请求、窗口、
+ * 副作用：修改本文件的全部全局观测变量；不改变 A/B/C/D 的共享业务状态（请求、窗口、
  *       电梯、nowTick 等），业务状态由各测试另外调用 state_reset() 或手工设置。
  */
 static void mock_reset(void)
@@ -188,7 +188,7 @@ static int call_sequence_is_pattern(const char *pattern, int repeats)
     return 1;
 }
 
-/* ---- 成员 B / 成员 C 符号的测试替身 ----
+/* ---- 成员 B/C/D 符号的测试替身 ----
  * 说明：这些替身只实现校验 A 的 tick 顺序所需的最小行为，不是正式业务实现。
  * 每个替身会在 gCallSequence 中记录自己的步骤字符，并让 gOrderViolations 在
  * 发现“前序步骤未生效”时递增。 */
@@ -370,7 +370,7 @@ int storage_save(void) { return 0; }
  * 前置：state_reset() 后 nowTick=0（08:00）、无请求；mock_reset() 清空观测。
  * 操作与预期：sim_advance_minutes(2) 推进 24 tick，nowTick=24、dayClosed=0；
  *   window_account_tick、window_complete_services、schedule_dispatch、elevator_tick
- *   各被调用 24 次；调用序列是 "0245" 连续重复 24 次，说明每 tick 的 B/C 步骤顺序为
+ *   各被调用 24 次；调用序列是 "0245" 连续重复 24 次，说明每 tick 的 B/D 步骤顺序为
  *   window_account_tick → window_complete_services → schedule_dispatch → elevator_tick
  *   （A 的释放/超时步骤穿插其中，但不由替身记录）；
  *   gAccountTicks[i]==i（i=0..23）证明步骤 0 在 nowTick 每次自增之前看到的都是旧值；
@@ -399,7 +399,7 @@ static void test_driver_order_and_counts(void)
 }
 
 /*
- * 测试场景：释放、超时相对 B/C 步骤的执行顺序与日志文本。
+ * 测试场景：释放、超时相对 B/D 步骤的执行顺序与日志文本。
  *   1. 非法类型录入：req_add(REQ_TYPE_COUNT, 0, 1) 返回 REQ_ERR_INPUT，
  *      requestCount 保持 0，并记录拒绝日志 "REQ_REJECT reason=INPUT"
  *      （真实的 req_add 经替身 log_event 捕获）；
@@ -413,7 +413,7 @@ static void test_driver_order_and_counts(void)
  *      因此步骤 4 的 schedule_dispatch 不会再看到“已等满 360 tick 却仍 WAITING”的请求，
  *      gOrderViolations=0；日志含 "REQ_TIMEOUT id=1 arrivalTick=0 nowTick=360"。
  * 说明：时间推进与 req_add/req_release_due/req_timeout_waiting 均为 A 的真实实现，
- *   仅 B/C 步骤与日志接口使用替身。
+ *   仅 B/C/D 模块的步骤与日志接口使用替身。
  */
 static void test_release_and_timeout_order(void)
 {

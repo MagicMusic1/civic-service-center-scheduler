@@ -1,6 +1,6 @@
 # 市民服务中心多资源调度与运行审计模拟系统（方案 E）的 CMake 构建配置。
 # 结构约定：
-#   - 正式可执行文件 civic_scheduler 由 src/main.c 和 A/B/C 三个成员组负责的
+#   - 正式可执行文件 civic_scheduler 由 src/main.c 和 A/B/C/D 四位成员负责的
 #     九个模块源文件组成，一共十个源文件；测试文件不进入正式构建。
 #   - 语言标准固定为 ISO C99 并禁止编译器扩展，与课程要求的
 #     -std=c99 -Wall -Wextra -pedantic-errors 保持一致。
@@ -16,10 +16,10 @@ set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-# 正式可执行文件的源文件分组，对应冻结的三人模块划分：
+# 正式可执行文件的源文件分组，变量名沿用早期分类，成员分工以本注释为准：
 # 成员 A 负责状态、输入输出、请求管理与 tick 驱动（state/ui/request/sim）；
-# 成员 B 负责窗口、调度与审计（window/schedule/audit）；
-# 成员 C 负责电梯与持久化（elevator/storage）。
+# 成员 B 负责窗口与调度（window/schedule）；成员 C 负责持久化（storage）；
+# 成员 D 负责电梯与审计（elevator/audit）；下方 B/C 变量列表仍含旧归类文件。
 # 新增或删减正式源文件时必须同步修改这里，保证正式构建恰为冻结的十个文件。
 set(CIVIC_A_SOURCES
     src/state.c
@@ -36,7 +36,7 @@ set(CIVIC_C_SOURCES
     src/elevator.c
     src/storage.c
 )
-# 把三组源文件合并为一个列表，供正式程序以及需要真实 B/C 模块的集成测试复用；
+# 把上述源文件列表合并为一个列表，供正式程序以及需要真实 B/C/D 模块的集成测试复用；
 # 仅链接 A 模块的单元测试不会使用这个列表，而是只引用 CIVIC_A_SOURCES。
 set(CIVIC_CORE_SOURCES ${CIVIC_A_SOURCES} ${CIVIC_B_SOURCES} ${CIVIC_C_SOURCES})
 
@@ -89,22 +89,22 @@ if (CIVIC_BUILD_TESTS)
     enable_testing()
 
     # A 模块框架冒烟测试（状态默认值、UI 格式化、请求校验/释放/超时/老化、sim 驱动）。
-    # test_framework.c 自己提供了 B/C 与存储模块的空桩函数，所以只链接 A 的四个源文件，
-    # 不把真实 B/C 行为带入本测试。
+    # test_framework.c 自己提供了非 A 模块的空桩函数，所以只链接 A 的四个源文件，
+    # 不把真实 B/C/D 行为带入本测试。
     add_executable(test_framework tests/test_framework.c ${CIVIC_A_SOURCES})
     target_include_directories(test_framework PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     civic_enable_warnings(test_framework)
     add_test(NAME framework_smoke COMMAND test_framework)
 
-    # 控制台输入辅助函数测试：只依赖 src/ui.c，不需要 B/C 符号。
+    # 控制台输入辅助函数测试：只依赖 src/ui.c，不需要 B/C/D 符号。
     add_executable(test_ui_input tests/test_ui_input.c src/ui.c)
     target_include_directories(test_ui_input PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     civic_enable_warnings(test_ui_input)
     add_test(NAME ui_input COMMAND test_ui_input)
 
-    # tick 驱动顺序与边界测试：只链接 A 的源文件；测试文件为 B/C 符号提供最小替身，
+    # tick 驱动顺序与边界测试：只链接 A 的源文件；测试文件为 B/C/D 符号提供最小替身，
     # 用来观察 window_account_tick、window_complete_services、schedule_dispatch、
-    # elevator_tick 的调用顺序、调用次数和收厅时刻，不验证真实 B/C 业务规则。
+    # elevator_tick 的调用顺序、调用次数和收厅时刻，不验证真实 B/C/D 业务规则。
     add_executable(test_tick_order tests/test_tick_order.c ${CIVIC_A_SOURCES})
     target_include_directories(test_tick_order PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     civic_enable_warnings(test_tick_order)
@@ -119,7 +119,7 @@ if (CIVIC_BUILD_TESTS)
     add_test(NAME window_schedule COMMAND test_window_schedule
              WORKING_DIRECTORY "${window_schedule_sandbox}")
 
-    # 电梯推进/录入/检修测试（C 模块逻辑），同样在独立沙箱中运行。
+    # 电梯推进/录入/检修测试（D 模块逻辑），同样在独立沙箱中运行。
     add_executable(test_elevator tests/test_elevator.c ${CIVIC_CORE_SOURCES})
     target_include_directories(test_elevator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     civic_enable_warnings(test_elevator)
@@ -127,7 +127,7 @@ if (CIVIC_BUILD_TESTS)
     add_test(NAME elevator COMMAND test_elevator
              WORKING_DIRECTORY "${elevator_sandbox}")
 
-    # 审计统计公式测试（B 模块逻辑，覆盖平均等待、利用率、分业务统计等口径）；
+    # 审计统计公式测试（D 模块逻辑，覆盖平均等待、利用率、分业务统计等口径）；
     # 使用全量核心源文件并运行在沙箱中，防止初始化/保存逻辑误写源码树。
     add_executable(test_audit tests/test_audit.c ${CIVIC_CORE_SOURCES})
     target_include_directories(test_audit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -146,7 +146,7 @@ if (CIVIC_BUILD_TESTS)
              WORKING_DIRECTORY "${storage_sandbox}")
 
     # 端到端集成测试：完整 tick 流水线、收厅边界以及混合业务生命周期；
-    # 链接全部核心模块并在沙箱中运行，验证 A/B/C 协同行为。
+    # 链接全部核心模块并在沙箱中运行，验证 A/B/C/D 协同行为。
     add_executable(test_system tests/test_system.c ${CIVIC_CORE_SOURCES})
     target_include_directories(test_system PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     civic_enable_warnings(test_system)

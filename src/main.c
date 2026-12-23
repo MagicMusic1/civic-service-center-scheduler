@@ -23,7 +23,7 @@
 
 #define MAIN_CLOCK_BUFFER 16   /* 时钟文本缓冲区大小，足以容纳 "HH:MM:SS" 与结尾 '\0' */
 
-/* 打印启动横幅：系统名称与 A/B/C 三人的功能分工，仅在启动时显示一次。
+/* 打印启动横幅：系统名称与功能分组提示，仅在启动时显示一次。
  * 参数/返回值：无。只写标准输出，不改变任何业务状态。 */
 static void main_print_header(void)
 {
@@ -107,10 +107,10 @@ int main(int argc, char *argv[])
             window_menu();   /* B：窗口暂停/恢复/检修 */
             break;
         case 4:
-            audit_menu();   /* B：只读审计报表 */
+            audit_menu();   /* D：只读审计报表 */
             break;
         case 5:
-            elevator_menu();   /* C：引导任务、电梯检修 */
+            elevator_menu();   /* D：引导任务、电梯检修 */
             break;
         case 6:
             storage_menu();   /* C：快照保存/重新加载/日志查看 */
